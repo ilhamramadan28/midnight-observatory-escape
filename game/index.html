@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Midnight Observatory — an escape room</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#070b14;color:#e8dfc8;font-family:Georgia,'Times New Roman',serif;overflow:hidden;height:100vh;display:flex;align-items:center;justify-content:center}
+#wrap{position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9;box-shadow:0 0 90px #000}
+canvas{width:100%;height:100%;display:block;cursor:pointer}
+.bar{position:absolute;left:0;right:0;display:flex;align-items:center;gap:14px;padding:10px 18px;pointer-events:none;z-index:5}
+#top{top:0;background:linear-gradient(#05080fd9,#05080f00)}
+#top h1{font-size:clamp(15px,2.2vw,27px);letter-spacing:.14em;font-variant:small-caps;color:#f3d98b;text-shadow:0 2px 10px #000}
+#top .sub{font-size:clamp(10px,1.15vw,14px);color:#b9c4d8;font-style:italic}
+#timer{margin-left:auto;font-size:clamp(14px,2vw,24px);color:#ffe9a8;background:#101a2ccc;border:1px solid #c9a44a66;border-radius:8px;padding:3px 12px;font-variant-numeric:tabular-nums}
+button{pointer-events:auto;background:#1b2a45;color:#f3d98b;border:1px solid #c9a44a88;border-radius:8px;padding:6px 14px;font-family:inherit;font-size:clamp(11px,1.3vw,15px);cursor:pointer}
+button:hover{background:#27395c}
+#bottom{bottom:0;background:linear-gradient(#05080f00,#05080fe6);flex-direction:column;align-items:stretch;gap:6px;padding-bottom:12px}
+#say{text-align:center;font-size:clamp(12px,1.55vw,19px);font-style:italic;color:#f6ecd2;text-shadow:0 2px 8px #000;min-height:1.3em}
+#inv{display:flex;justify-content:center;gap:10px;pointer-events:none}
+.slot{width:clamp(52px,6.4vw,82px);height:clamp(52px,6.4vw,82px);background:#0d1626d9;border:1.5px solid #c9a44a55;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;pointer-events:auto;cursor:pointer;transition:.15s}
+.slot.full{border-color:#e8c766;box-shadow:0 0 14px #c9a44a44 inset,0 4px 14px #000a}
+.slot.sel{outline:2px solid #ffe9a8;transform:translateY(-4px)}
+.slot .ic{font-size:clamp(20px,2.6vw,34px);line-height:1}
+.slot .nm{font-size:clamp(8px,.85vw,11px);color:#d8c793;letter-spacing:.04em;text-align:center}
+#panel{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#04070cb8;z-index:8;backdrop-filter:blur(2px)}
+#card{background:linear-gradient(160deg,#1a2740,#0d1526);border:2px solid #c9a44a;border-radius:18px;padding:26px 34px;text-align:center;box-shadow:0 30px 80px #000;max-width:88%}
+#card h2{color:#f3d98b;font-variant:small-caps;letter-spacing:.12em;margin-bottom:8px;font-size:clamp(18px,2.6vw,30px)}
+#card p{color:#cfd8ea;font-size:clamp(13px,1.5vw,18px);line-height:1.55;max-width:560px}
+#card .big{font-size:clamp(30px,4.5vw,54px);letter-spacing:.35em;color:#ffe9a8;margin:14px 0;font-variant-numeric:tabular-nums}
+.pad{display:grid;grid-template-columns:repeat(3,64px);gap:9px;justify-content:center;margin:16px 0}
+.pad button{font-size:24px;padding:13px 0;border-radius:12px;background:#22345a}
+.dials{display:flex;gap:22px;justify-content:center;margin:18px 0}
+.dial{display:flex;flex-direction:column;align-items:center;gap:6px}
+.dial .face{width:86px;height:86px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f7e3a1,#c9a44a 55%,#7d5f22);color:#2a1e05;font-size:42px;display:flex;align-items:center;justify-content:center;border:3px solid #5d4717;box-shadow:0 8px 22px #000c,inset 0 2px 6px #fff8}
+.dial button{width:52px;font-size:18px;padding:4px 0}
+#overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 38%,#16263fd9,#04070cf2);z-index:9;text-align:center;padding:20px}
+#overlay h1{font-size:clamp(30px,5.4vw,66px);color:#f3d98b;font-variant:small-caps;letter-spacing:.1em;text-shadow:0 4px 30px #c9a44a66}
+#overlay p{max-width:640px;color:#cfd8ea;font-size:clamp(13px,1.6vw,19px);line-height:1.6;margin:16px 0 24px}
+#overlay button{font-size:clamp(16px,2vw,22px);padding:13px 38px;border-radius:12px}
+.hidden{display:none!important}
+</style></head><body>
+<div id="wrap">
+<canvas id="cv" width="1280" height="720"></canvas>
+<div class="bar" id="top"><div><h1>The Midnight Observatory</h1><div class="sub">one room · three locks · the stars remember the way out</div></div>
+<div id="timer">00:00</div><button id="hintBtn">💡 Hint</button><button id="soundBtn">🔊</button></div>
+<div class="bar" id="bottom"><div id="say">The door clicked shut behind you. Somewhere in this room, the night itself is the key.</div>
+<div id="inv"></div></div>
+<div id="panel"><div id="card"></div></div>
+<div id="overlay"><h1>The Midnight Observatory</h1>
+<p>Professor Vale locked her observatory at midnight — and you inside it. Read what the room is telling you: a poem in an open book, a dial of sun, moon and star, and a constellation hiding in plain sight above the telescope. Three locks stand between you and the dawn. Click to explore; select an inventory item, then click where to use it.</p>
+<button id="startBtn">🔭 Begin the escape</button>
+<p style="font-size:13px;opacity:.75">Mouse + keyboard · H for a hint · Esc closes a close-up · sound on for candlelight and clockwork</p></div>
+</div>
+<script>
+'use strict';
+const cv=document.getElementById('cv'),x=cv.getContext('2d');
+const W=1280,H=720,qs=new URLSearchParams(location.search),shot=qs.get('shot');
+let seed=parseInt(qs.get('seed')||'7');const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
+const S={started:!!shot,t0:Date.now(),elapsed:0,won:false,sound:true,sel:null,hover:null,panel:null,
+ inv:[],flags:{book:false,dial:false,key:false,cabinet:false,lens:false,telescope:false,keypad:false},
+ dial:[0,0,0],code:'',hints:0,shake:0,door:0};
+const SYM=['☀','☾','★','♆','♄','☄']; // dial symbols; solution indices below
+const DIAL_SOL=[1,2,0]; // moon, star, sun — from the poem
+const CODE='3142';     // bright stars per constellation group
+const ITEMS={key:{ic:'🗝️',nm:'Brass Key'},lens:{ic:'🔭',nm:'Prism Lens'},note:{ic:'📜',nm:'Star Note'}};
+const say=t=>document.getElementById('say').textContent=t;
+// ---------- audio: tiny synth, no files ----------
+let AC=null;function tone(f,d=.18,type='sine',g=.12,when=0){if(!S.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),v=AC.createGain();o.type=type;o.frequency.value=f;v.gain.setValueAtTime(g,AC.currentTime+when);v.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+when+d);o.connect(v).connect(AC.destination);o.start(AC.currentTime+when);o.stop(AC.currentTime+when+d)}catch(e){}}
+const sClick=()=>tone(660,.07,'triangle',.06),sGood=()=>{[523,659,784,1046].forEach((f,i)=>tone(f,.35,'sine',.1,i*.11))},
+sBad=()=>tone(140,.3,'sawtooth',.05),sUnlock=()=>{tone(220,.12,'square',.05);tone(880,.3,'triangle',.1,.12)};
+// ---------- inventory ----------
+function renderInv(){const el=document.getElementById('inv');el.innerHTML='';
+ for(let i=0;i<5;i++){const id=S.inv[i],d=document.createElement('div');d.className='slot'+(id?' full':'')+(S.sel===id?' sel':'');
+  d.innerHTML=id?`<div class="ic">${ITEMS[id].ic}</div><div class="nm">${ITEMS[id].nm}</div>`:'<div class="ic" style="opacity:.18">✦</div>';
+  if(id)d.onclick=()=>{S.sel=S.sel===id?null:id;sClick();say(S.sel?ITEMS[id].nm+' in hand. Click where to use it.':'Put away.');renderInv()};
+  el.appendChild(d)}}
+function give(id){if(!S.inv.includes(id)){S.inv.push(id);renderInv()}}
+// ---------- hotspots (x,y,w,h,label,action) ----------
+const HOT=[
+ {id:'book',x:872,y:392,w:150,h:64,label:'Open book'},
+ {id:'dial',x:884,y:472,w:128,h:74,label:'Symbol dial drawer'},
+ {id:'cabinet',x:1062,y:238,w:118,h:300,label:'Glass cabinet'},
+ {id:'telescope',x:300,y:250,w:250,h:300,label:'Brass telescope'},
+ {id:'window',x:470,y:66,w:340,h:330,label:'Dome window'},
+ {id:'door',x:1148,y:196,w:116,h:356,label:'Iron door + keypad'},
+ {id:'clock',x:96,y:96,w:104,h:190,label:'Wall clock'},
+ {id:'shelf',x:60,y:330,w:170,h:220,label:'Bookshelf'},
+];
+// ---------- drawing helpers ----------
+const R=(a,b,c,d,f)=>{x.fillStyle=f;x.fillRect(a,b,c,d)};
+const RR=(a,b,c,d,r,f)=>{x.fillStyle=f;x.beginPath();x.roundRect(a,b,c,d,r);x.fill()};
+const CIRC=(a,b,r,f)=>{x.fillStyle=f;x.beginPath();x.arc(a,b,r,0,7);x.fill()};
+const LINE=(a,b,c,d,f,w=2)=>{x.strokeStyle=f;x.lineWidth=w;x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()};
+function grad(a,b,c,d,stops){const g=x.createLinearGradient(a,b,c,d);stops.forEach(s=>g.addColorStop(s[0],s[1]));return g}
+const stars=[];for(let i=0;i<260;i++)stars.push({x:440+rnd()*400,y:40+rnd()*380,r:rnd()*1.7+.4,p:rnd()*7});
+const dust=[];for(let i=0;i<70;i++)dust.push({x:rnd()*W,y:rnd()*H,r:rnd()*2+.6,s:rnd()*.25+.05,p:rnd()*7});
+// constellation groups in the dome: 3,1,4,2 bright stars — the keypad code, in plain sight
+const CONS=[[[560,150],[596,118],[632,146]],[[700,104]],[[742,168],[776,132],[806,170],[770,206]],[[640,238],[684,262]]];
+function drawRoom(t){
+ // walls
+ R(0,0,W,H,grad(0,0,0,H,[[0,'#16233c'],[.62,'#101a2e'],[1,'#0a1120']]));
+ x.strokeStyle='#ffffff10';x.lineWidth=1;
+ for(let yy=40;yy<560;yy+=34){LINE(0,yy,W,yy,'#ffffff0d',1);for(let xx=(yy/34%2)*46;xx<W;xx+=92)LINE(xx,yy,xx,yy+34,'#ffffff08',1)}
+ // floor boards in perspective
+ R(0,552,W,168,grad(0,552,0,H,[[0,'#3a2a1c'],[1,'#1d130b']]));
+ for(let i=0;i<=14;i++){const fx=i*98-40;LINE(640+(fx-640)*.55,552,fx,H,'#00000055',2)}
+ for(let i=0;i<5;i++)LINE(0,572+i*i*9+i*8,W,572+i*i*9+i*8,'#00000044',2);
+ // rug
+ x.fillStyle='#4a1f2e';x.beginPath();x.moveTo(330,640);x.lineTo(950,640);x.lineTo(1030,712);x.lineTo(250,712);x.closePath();x.fill();
+ x.strokeStyle='#c9a44a88';x.lineWidth=3;x.stroke();
+ x.strokeStyle='#c9a44a44';x.beginPath();x.moveTo(380,652);x.lineTo(900,652);x.lineTo(962,700);x.lineTo(318,700);x.closePath();x.stroke();
+ CIRC(640,676,17,'#c9a44a55');x.fillStyle='#f3d98b';x.font='22px Georgia';x.textAlign='center';x.fillText('✦',640,684);
+ // dome window with night sky
+ x.save();x.beginPath();x.moveTo(470,400);x.lineTo(470,240);x.arc(640,240,170,Math.PI,0);x.lineTo(810,400);x.closePath();x.clip();
+ R(460,60,360,350,grad(0,60,0,410,[[0,'#060d24'],[.6,'#0d1c42'],[1,'#1b3263']]));
+ stars.forEach(s=>{const a=.45+.55*Math.abs(Math.sin(t/900+s.p));x.globalAlpha=a;CIRC(s.x,s.y,s.r,'#eaf1ff')});x.globalAlpha=1;
+ const mg=x.createRadialGradient(742,128,4,742,128,64);mg.addColorStop(0,'#fff6d8cc');mg.addColorStop(1,'#fff6d800');R(660,50,170,160,mg);
+ CIRC(742,128,27,'#f7ecc4');CIRC(732,120,6,'#e2d3a4');CIRC(752,140,4,'#e2d3a4');CIRC(748,116,3,'#e2d3a4');
+ // constellation clue: linked bright stars, gold
+ CONS.forEach(g=>{x.strokeStyle='#f3d98baa';x.lineWidth=1.6;x.beginPath();g.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();
+  g.forEach(p=>{CIRC(p[0],p[1],4.6,'#ffe9a8');CIRC(p[0],p[1],9,'#ffe9a833')})});
+ x.restore();
+ x.strokeStyle='#c9a44a';x.lineWidth=7;x.beginPath();x.moveTo(470,400);x.lineTo(470,240);x.arc(640,240,170,Math.PI,0);x.lineTo(810,400);x.stroke();
+ LINE(640,72,640,400,'#8a6d2f',5);LINE(470,252,810,252,'#8a6d2f',5);LINE(470,400,810,400,'#c9a44a',8);
+ R(448,398,384,16,'#24365a');R(448,398,384,4,'#c9a44a88');
+ // bookshelf left
+ R(56,322,178,238,'#2b1d12');R(64,330,162,222,'#1d130b');
+ const cols=['#7a2e35','#2e5a7a','#3d6b35','#8a6d2f','#5a2e6b','#a3542e','#2e7a6b'];
+ for(let sh=0;sh<3;sh++){const yy=346+sh*72;let bx=72;while(bx<212){const bw=11+rnd()*10,bh=44+rnd()*14;R(bx,yy+58-bh,bw,bh,cols[(bx+sh*3)%7|0]);R(bx,yy+58-bh,bw,4,'#f3d98b66');bx+=bw+2}
+  R(64,yy+58,162,7,'#3a2a1c')}
+ // wall clock
+ RR(104,92,88,196,40,'#2b1d12');CIRC(148,140,36,'#efe3c2');CIRC(148,140,36,'#00000000');
+ x.strokeStyle='#8a6d2f';x.lineWidth=4;x.beginPath();x.arc(148,140,36,0,7);x.stroke();
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;LINE(148+Math.sin(a)*30,140-Math.cos(a)*30,148+Math.sin(a)*34,140-Math.cos(a)*34,'#4a3a1a',2)}
+ const mn=new Date();LINE(148,140,148+Math.sin(0)*0,112,'#2a1e05',4);LINE(148,140,166,148,'#2a1e05',3);
+ const pa=Math.sin(t/600)*.5;LINE(148,196,148+Math.sin(pa)*26,196+Math.cos(pa)*52,'#c9a44a',3);CIRC(148+Math.sin(pa)*26,196+Math.cos(pa)*52,11,'#e8c766');
+ x.fillStyle='#f3d98b';x.font='italic 13px Georgia';x.fillText('midnight',148,286);
+ // telescope on tripod
+ x.save();x.translate(408,392);x.rotate(-.62);
+ RR(-170,-26,300,52,24,grad(0,-26,0,26,[[0,'#f0d488'],[.45,'#c9a44a'],[1,'#7d5f22']]));
+ RR(96,-31,44,62,8,'#8a6d2f');RR(-196,-17,34,34,8,'#5d4717');
+ CIRC(140,0,26,'#bfe3ff');CIRC(140,0,26,'#ffffff22');x.strokeStyle='#3a2c0d';x.lineWidth=4;x.beginPath();x.arc(140,0,26,0,7);x.stroke();
+ if(S.flags.lens){CIRC(140,0,15,'#8fd8ff');x.fillStyle='#fff';x.font='16px Georgia';x.fillText('✦',140,6)}
+ x.restore();
+ LINE(408,412,338,566,'#4a3a1a',9);LINE(408,412,478,566,'#4a3a1a',9);LINE(408,412,408,566,'#3a2c12',9);
+ CIRC(408,406,17,'#c9a44a');CIRC(408,406,8,'#7d5f22');
+ x.fillStyle='#d8c793';x.font='italic 14px Georgia';x.fillText(S.flags.lens?'lens fitted ✦':'the eyepiece is empty…',408,592);
+ // desk right with book, candle, dial drawer
+ R(842,448,230,16,'#4a3420');R(842,448,230,5,'#c9a44a66');R(856,464,16,96,'#33241a');R(1042,464,16,96,'#33241a');
+ R(862,464,190,92,'#2b1d12');x.strokeStyle='#c9a44a55';x.lineWidth=2;x.strokeRect(862,464,190,92);
+ // dial faces on drawer
+ for(let i=0;i<3;i++){const cx=906+i*52;CIRC(cx,508,21,grad(cx-21,487,cx+21,529,[[0,'#f7e3a1'],[1,'#a37f33']]));
+  x.strokeStyle='#5d4717';x.lineWidth=3;x.beginPath();x.arc(cx,508,21,0,7);x.stroke();
+  x.fillStyle='#2a1e05';x.font='24px Georgia';x.fillText(SYM[S.dial[i]],cx,517)}
+ x.fillStyle=S.flags.dial?'#9fe8a8':'#d8c793';x.font='13px Georgia';x.fillText(S.flags.dial?'drawer open ✓':'three symbol dials',957,548);
+ // open book
+ x.save();x.translate(946,424);x.rotate(-.04);
+ x.fillStyle='#efe3c2';x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(-52,-16,-104,-4);x.lineTo(-104,34);x.quadraticCurveTo(-52,22,0,36);x.closePath();x.fill();
+ x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(52,-16,104,-4);x.lineTo(104,34);x.quadraticCurveTo(52,22,0,36);x.closePath();x.fill();
+ x.strokeStyle='#8a6d2f';x.lineWidth=2;LINE(0,0,0,36,'#8a6d2f',2);
+ x.fillStyle='#4a3a1a';x.font='italic 12.5px Georgia';
+ x.fillText('First the Moon',-52,8);x.fillText('then a Star,',-52,24);x.fillText('last the Sun —',52,8);x.fillText('and dawn is won.',52,24);
+ x.font='17px Georgia';x.fillText('☾  ★',-52,-6);x.fillText('☀',52,-6);x.restore();
+ // candle with flicker
+ const fl=Math.sin(t/90)*2+Math.sin(t/37)*1.4;
+ R(826,404,13,44,'#efe3c2');R(826,404,13,7,'#fff6d8');LINE(832,404,832,396,'#2a1e05',2);
+ const cg=x.createRadialGradient(832,388,2,832,388,120);cg.addColorStop(0,'#ffca6acc');cg.addColorStop(.35,'#ff9d3c33');cg.addColorStop(1,'#ff9d3c00');
+ R(700,260,270,260,cg);
+ x.fillStyle='#ffd98a';x.beginPath();x.ellipse(832+fl*.4,388,6,13+fl,fl*.06,0,7);x.fill();
+ x.fillStyle='#fff3c4';x.beginPath();x.ellipse(832+fl*.4,392,3,7,0,0,7);x.fill();
+ // glass cabinet
+ R(1058,232,126,330,'#2b1d12');R(1066,240,110,252,'#9fc8e822');x.strokeStyle='#c9a44a';x.lineWidth=3;x.strokeRect(1066,240,110,252);
+ LINE(1121,240,1121,492,'#c9a44a88',3);R(1066,362,110,6,'#3a2a1c');
+ // jars + lens inside
+ CIRC(1092,330,17,'#7ab8d866');CIRC(1150,322,13,'#a8d87a55');RR(1078,404,30,52,6,'#5a2e6b88');RR(1136,416,26,40,6,'#7a2e3588');
+ if(!S.flags.cabinet){CIRC(1121,300,24,'#8fd8ff33');x.fillStyle='#bfe9ff';x.font='30px Georgia';x.fillText('🔭',1121,311);
+  x.fillStyle='#d8c793';x.font='italic 12px Georgia';x.fillText('a prism lens…',1121,344)}
+ else{x.fillStyle='#9fe8a8';x.font='13px Georgia';x.fillText('cabinet open ✓',1121,344)}
+ CIRC(1112,376,6,'#e8c766');CIRC(1130,376,6,'#e8c766');
+ if(!S.flags.cabinet){RR(1106,382,30,24,5,'#c9a44a');x.fillStyle='#2a1e05';x.font='15px Georgia';x.fillText('🔒',1121,400)}
+ // iron door + keypad
+ const open=S.door;
+ if(open>0){const dg=grad(1150,0,1280,0,[[0,'#ffe9a8'],[1,'#ff9d3c']]);R(1152,200,112,352,dg);
+  x.fillStyle='#7d4a12';x.font='44px Georgia';x.fillText('☀',1208,320);x.font='italic 15px Georgia';x.fillText('dawn!',1208,356)}
+ x.save();x.translate(1264,0);x.scale(1-open*.92,1);x.translate(-1264,0);
+ RR(1152,196,112,356,8,grad(1152,0,1264,0,[[0,'#33415e'],[.5,'#232f47'],[1,'#161f31']]));
+ x.strokeStyle='#c9a44a';x.lineWidth=3;x.strokeRect(1162,208,92,332);
+ CIRC(1208,300,34,'#00000022');x.strokeStyle='#8a6d2f';x.beginPath();x.arc(1208,300,34,0,7);x.stroke();
+ x.fillStyle='#f3d98b';x.font='30px Georgia';x.fillText('☾',1208,311);
+ RR(1180,392,56,86,8,'#0d1526');x.strokeStyle='#c9a44a88';x.lineWidth=2;x.strokeRect(1180,392,56,86);
+ R(1187,399,42,20,'#123524');x.fillStyle='#7dffb0';x.font='bold 14px monospace';x.fillText(S.code.padEnd(4,'·'),1208,414);
+ for(let r2=0;r2<3;r2++)for(let c2=0;c2<3;c2++)CIRC(1194+c2*14,432+r2*14,4.4,'#c9a44a');
+ x.fillStyle=S.flags.keypad?'#9fe8a8':'#d8c793';x.font='12.5px Georgia';x.fillText(S.flags.keypad?'unlocked ✓':'keypad lock',1208,500);
+ CIRC(1174,376,7,'#e8c766');x.restore();
+ // plant + globe props
+ R(238,500,44,52,'#7a3b2e');for(let i=0;i<7;i++){const a=-1.2+i*.4;LINE(260,502,260+Math.sin(a)*44,502-Math.cos(a)*58,'#3d6b35',5);CIRC(260+Math.sin(a)*44,502-Math.cos(a)*58,9,'#4d8a42')}
+ CIRC(1010,600,4,'#00000033');
+ // dust motes + vignette
+ dust.forEach(d=>{const yy=(d.y+t*d.s*.02)%H;x.globalAlpha=.16+.14*Math.sin(t/700+d.p);CIRC(d.x+Math.sin(t/1400+d.p)*14,yy,d.r,'#ffe9a8')});x.globalAlpha=1;
+ const vg=x.createRadialGradient(640,360,320,640,360,780);vg.addColorStop(0,'#00000000');vg.addColorStop(1,'#000000a8');R(0,0,W,H,vg);
+ // hover highlight + label
+ if(S.hover&&S.started&&!S.panel){const h=HOT.find(o=>o.id===S.hover);
+  x.strokeStyle='#ffe9a8cc';x.lineWidth=2.5;x.setLineDash([8,6]);x.strokeRect(h.x,h.y,h.w,h.h);x.setLineDash([]);
+  x.font='bold 16px Georgia';const tw=x.measureText(h.label).width+22;
+  RR(h.x+h.w/2-tw/2,h.y-36,tw,27,8,'#0d1526e6');x.strokeStyle='#c9a44a';x.lineWidth=1.5;x.strokeRect(h.x+h.w/2-tw/2,h.y-36,tw,27);
+  x.fillStyle='#ffe9a8';x.fillText(h.label,h.x+h.w/2,h.y-17)}
+}
+// ---------- panels ----------
+const panel=document.getElementById('panel'),card=document.getElementById('card');
+function openPanel(html){S.panel=true;card.innerHTML=html+'<div style="margin-top:16px"><button onclick="closePanel()">← Back to the room</button></div>';panel.style.display='flex'}
+window.closePanel=()=>{S.panel=null;panel.style.display='none';sClick()};
+function bookPanel(){S.flags.book=true;openPanel(`<h2>📖 Professor Vale's Notebook</h2>
+ <p style="font-style:italic;font-size:20px;line-height:1.8">“First the <b>Moon ☾</b> must wake,<br>then a <b>Star ★</b> takes its place,<br>last the <b>Sun ☀</b> — and dawn is won.<br>Set the drawer dials so, and take what sleeps inside.”</p>
+ <p style="margin-top:10px;opacity:.85">A margin note: “The dome keeps my other secret. Count only the <b>bright, linked stars</b>, group by group, left to right — the telescope shows them best.”</p>`)}
+function dialPanel(){const faces=S.dial.map((v,i)=>`<div class="dial"><button onclick="turnDial(${i},1)">▲</button><div class="face">${SYM[v]}</div><button onclick="turnDial(${i},-1)">▼</button></div>`).join('');
+ openPanel(`<h2>⚙️ The Symbol Dial Drawer</h2><p>Three brass dials guard the desk drawer. The notebook's poem names their order…</p><div class="dials">${faces}</div><p id="dialMsg">${S.flags.dial?'The drawer stands open.':'Turn each dial with ▲ ▼.'}</p>`)}
+window.turnDial=(i,d)=>{if(S.flags.dial)return;S.dial[i]=(S.dial[i]+d+SYM.length)%SYM.length;tone(300+S.dial[i]*70,.09,'square',.05);dialPanel();
+ if(S.dial.join()===DIAL_SOL.join()){S.flags.dial=true;sUnlock();give('key');give('note');
+  say('☾ ★ ☀ — click! The drawer springs open: a brass key and a star note.');
+  setTimeout(()=>openPanel(`<h2>🗝️ Drawer Open!</h2><p style="font-size:44px">🗝️ 📜</p><p>You take the <b>Brass Key</b> and a <b>Star Note</b>: “Bright stars, linked in gold, group by group — that is the door's number. My lens makes them plain.”</p>`),450)}};
+function keypadPanel(){openPanel(`<h2>🔢 The Iron Door Keypad</h2><p>Four digits. The dome window has been showing them all along — count the bright gold-linked stars in each constellation group, left to right.</p>
+ <div class="big">${(S.code+'····').slice(0,4)}</div>
+ <div class="pad">${[1,2,3,4,5,6,7,8,9,'⌫',0,'⏎'].map(k=>`<button onclick="padKey('${k}')">${k}</button>`).join('')}</div>
+ <p id="padMsg"></p>`)}
+window.padKey=k=>{if(S.flags.keypad)return;
+ if(k==='⌫')S.code=S.code.slice(0,-1);else if(k==='⏎'){checkCode();return}else if(S.code.length<4)S.code+=k;
+ tone(500+S.code.length*90,.08,'triangle',.07);keypadPanel();if(S.code.length===4)checkCode()};
+function checkCode(){if(S.code===CODE){S.flags.keypad=true;sGood();closePanel();win()}
+ else{sBad();S.shake=14;const m=document.getElementById('padMsg');if(m)m.textContent='✗ The keypad buzzes red. Count the bright linked stars again — group by group.';
+  say('Wrong code. The constellation in the dome window holds the number.');S.code='';setTimeout(keypadPanel,650)}}
+function telescopePanel(){if(!S.flags.lens){openPanel(`<h2>🔭 The Brass Telescope</h2><p>Beautifully kept — but the eyepiece is <b>empty</b>. Without its prism lens it shows only blur. Something in this room must hold a lens… perhaps behind glass.</p>`);return}
+ S.flags.telescope=true;sGood();
+ openPanel(`<h2>🔭 Through the Prism Lens</h2><p>The dome's constellations snap into focus, gold-linked and bright:</p>
+ <p style="font-size:30px;letter-spacing:.2em;margin:12px 0">✦✦✦ &nbsp; ✦ &nbsp; ✦✦✦✦ &nbsp; ✦✦</p>
+ <p>Group by group, left to right: <b>three, one, four, two</b> bright stars.<br>That must be the iron door's four-digit code.</p>`)}
+function windowPanel(){openPanel(`<h2>🌌 The Dome Window</h2><p>Above the telescope, four little constellations are linked in gold thread — a clue hidden in plain sight. Their bright stars form groups… but from here you can't count them surely. The telescope would make them plain, if it had its lens.</p>`)}
+function cabinetPanel(){if(S.flags.cabinet){openPanel(`<h2>🗄️ Glass Cabinet</h2><p>Open. Jars of comet dust, dried moonflowers — and an empty velvet slot where the prism lens rested.</p>`);return}
+ if(S.sel==='key'){S.flags.cabinet=true;S.sel=null;give('lens');sUnlock();renderInv();
+  say('The brass key turns. Inside: the prism lens! Select it, then click the telescope.');
+  openPanel(`<h2>🔭 The Prism Lens</h2><p style="font-size:46px">🔭</p><p>The cabinet opens with a soft chime. You take the <b>Prism Lens</b>. Select it in your inventory, then click the telescope to fit it.</p>`);return}
+ openPanel(`<h2>🔒 Glass Cabinet</h2><p>Locked — a small brass padlock. Behind the glass, on velvet, rests a <b>prism lens</b> for the telescope. You need a brass key. ${S.inv.includes('key')?'Select the <b>Brass Key</b> in your inventory, then click the cabinet.':'Where would Professor Vale keep one? Perhaps somewhere a poem points…'}</p>`)}
+function win(){S.won=true;S.elapsed=(Date.now()-S.t0)/1000;const iv=setInterval(()=>{S.door=Math.min(1,S.door+.03);if(S.door>=1)clearInterval(iv)},30);
+ const mm=String(Math.floor(S.elapsed/60)).padStart(2,'0'),ss=String(Math.floor(S.elapsed%60)).padStart(2,'0');
+ say('☀ The iron door swings wide. Dawn pours in — you escaped the Midnight Observatory!');
+ setTimeout(()=>openPanel(`<h2>☀ You Escaped!</h2><p style="font-size:52px">🌅 🔭 🗝️</p>
+ <p>Moon, star and sun opened the drawer. The brass key freed the lens, the lens read the constellation — <b>3 · 1 · 4 · 2</b> — and the iron door gave way to morning.</p>
+ <p style="margin-top:12px;font-size:22px;color:#ffe9a8">Escape time ${mm}:${ss} · hints used ${S.hints}</p>
+ <div style="margin-top:14px"><button onclick="location.reload()">↻ Play again</button></div>`),1100)}
+// ---------- clicks ----------
+function act(id){sClick();
+ if(id==='book')bookPanel();
+ else if(id==='dial')dialPanel();
+ else if(id==='cabinet')cabinetPanel();
+ else if(id==='door'){if(S.flags.keypad)say('The door stands open. Dawn is yours.');else keypadPanel()}
+ else if(id==='window')windowPanel();
+ else if(id==='telescope'){if(S.sel==='lens'&&!S.flags.lens){S.flags.lens=true;S.sel=null;sUnlock();renderInv();
+   say('The prism lens clicks into the telescope. Click the telescope to look through it.')}telescopePanel()}
+ else if(id==='clock')say('The clock stopped at midnight — the moment the door locked. Its pendulum still dreams of dawn.');
+ else if(id==='shelf')say('Star atlases, tide tables, a cookbook titled “Soups for Long Nights”. Nothing hides here — the clues are in plain sight.')}
+cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*W/r.width,my=(e.clientY-r.top)*H/r.height;
+ const h=HOT.find(o=>mx>=o.x&&mx<=o.x+o.w&&my>=o.y&&my<=o.y+o.h);S.hover=h?h.id:null;cv.style.cursor=h?'pointer':'default'});
+cv.addEventListener('click',e=>{if(!S.started||S.panel)return;const r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*W/r.width,my=(e.clientY-r.top)*H/r.height;
+ const h=HOT.find(o=>mx>=o.x&&mx<=o.x+o.w&&my>=o.y&&my<=o.y+o.h);if(h)act(h.id);else say('Nothing there but candlelight and dust. Try the book, the dials, the cabinet, the telescope — or the door.')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.panel)closePanel();
+ if(e.key.toLowerCase()==='h')hint();
+ if(S.panel&&/^[0-9]$/.test(e.key)&&document.querySelector('.pad'))padKey(e.key);
+ if(S.panel&&e.key==='Backspace'&&document.querySelector('.pad'))padKey('⌫')});
+function hint(){S.hints++;let h;
+ if(!S.flags.book)h='💡 Read the open book on the desk — its poem orders the dials.';
+ else if(!S.flags.dial)h='💡 Set the drawer dials to ☾ Moon, ★ Star, ☀ Sun.';
+ else if(!S.flags.cabinet)h='💡 Select the Brass Key in your inventory, then click the glass cabinet.';
+ else if(!S.flags.lens)h='💡 Select the Prism Lens, then click the telescope to fit it.';
+ else if(!S.flags.telescope)h='💡 Click the telescope and count the bright linked stars, group by group.';
+ else h='💡 The code is the star count: three, one, four, two. Enter it on the door keypad.';
+ say(h);tone(880,.15,'sine',.07)}
+document.getElementById('hintBtn').onclick=hint;
+document.getElementById('soundBtn').onclick=e=>{S.sound=!S.sound;e.target.textContent=S.sound?'🔊':'🔇'};
+document.getElementById('startBtn').onclick=()=>{S.started=true;S.t0=Date.now();document.getElementById('overlay').classList.add('hidden');sGood()};
+// ---------- screenshot states (real game states, for the dossier) ----------
+if(shot){document.getElementById('overlay').classList.add('hidden');S.t0=Date.now()-754000;
+ if(shot==='cover'){S.flags.book=true;S.dial=[1,2,3];give('key');give('note');S.sel='key';
+  say('Moon, star, sun — the drawer gave up its brass key. The cabinet is next.')}
+ if(shot==='dial'){S.flags.book=true;S.dial=[1,2,0];setTimeout(dialPanel,60);
+  say('First the Moon, then a Star, last the Sun — set the dials so.')}
+ if(shot==='keypad'){S.flags.book=S.flags.dial=S.flags.cabinet=S.flags.lens=S.flags.telescope=true;give('key');give('lens');give('note');S.code='314';setTimeout(keypadPanel,60);
+  say('Three, one, four, two — the constellation was the code all along.')}
+ if(shot==='win'){S.flags.book=S.flags.dial=S.flags.cabinet=S.flags.lens=S.flags.telescope=S.flags.keypad=true;S.dial=[1,2,0];give('key');give('lens');give('note');S.code='3142';S.door=1;S.won=true;
+  say('☀ The iron door swings wide. Dawn pours in — you escaped the Midnight Observatory!')}}
+renderInv();
+// ---------- main loop ----------
+function frame(t){x.save();if(S.shake>0){x.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake);S.shake*=.85;if(S.shake<.4)S.shake=0}
+ drawRoom(t);x.restore();
+ if(S.started&&!S.won){const s=Math.floor((Date.now()-S.t0)/1000);
+  document.getElementById('timer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script></body></html>
